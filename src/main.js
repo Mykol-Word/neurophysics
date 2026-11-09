@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Wall } from "./wall.js";
+import { Sphere } from "./sphere.js";
 
 // set wall constants
 const CAMERA_Z = 12;
@@ -15,6 +16,11 @@ const WALL_COLOR = 0x828382;
 const LEFT_WALL_X = -FLOOR_WIDTH/2 - WALL_THICKNESS/2;
 const RIGHT_WALL_X = FLOOR_WIDTH/2 + WALL_THICKNESS/2;
 const WALL_Y = FLOOR_Z + (WALL_HEIGHT - WALL_THICKNESS) / 2;
+
+const MIN_RADIUS = 0.3;
+const MAX_RADIUS = 1.2;
+const MIN_MASS = 1;
+const MAX_MASS = 10;
 
 // create scene and camera
 const scene = new THREE.Scene();
@@ -44,10 +50,44 @@ const right_wall = right_wall_obj.create_wall(scene);
 
 camera.position.z = CAMERA_Z;
 
+const spheres = [];
+
+const raycaster = new THREE.Raycaster();
+const click_plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
+const mouse = new THREE.Vector2();
+const click_pos = new THREE.Vector3();
+
+window.addEventListener('click', (event) => {
+	mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
+	mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
+
+	raycaster.setFromCamera(mouse, camera);
+	if (raycaster.ray.intersectPlane(click_plane, click_pos)) {
+		spawn_sphere(click_pos.x, click_pos.y);
+	}
+});
+
+function spawn_sphere(x, y) {
+	const radius = THREE.MathUtils.randFloat(MIN_RADIUS, MAX_RADIUS);
+	const mass = THREE.MathUtils.randFloat(MIN_MASS, MAX_MASS);
+
+	x = THREE.MathUtils.clamp(x, -FLOOR_WIDTH/2 + radius, FLOOR_WIDTH/2 - radius);
+	y = Math.max(y, FLOOR_Z + WALL_THICKNESS/2 + radius);
+
+	const sphere = new Sphere(x, y, radius, mass, Math.random() * 0xffffff);
+	sphere.create_sphere(scene);
+	spheres.push(sphere);
+}
+
 function animate() {
 
 	// cube.rotation.x += 0.01;
 	// cube.rotation.y += 0.01;
+
+	// spheres need the pos vel update from phys engine
+	for (const sphere of spheres) {
+		sphere.update_mesh();
+	}
 
 	renderer.render( scene, camera );
 
