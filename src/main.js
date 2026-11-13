@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Wall } from "./wall.js";
 import { Sphere } from "./sphere.js";
 import { Engine } from "./engine.js";
+import { update_info } from "./info.js";
 
 // set wall constants
 const CAMERA_Z = 12;
@@ -102,7 +103,7 @@ function animate() {
 
 	engine.step(spheres);
 
-
+	// set info text like number of spheres and framerate
+	update_info(spheres.length);
 	renderer.render( scene, camera );
-
 }
