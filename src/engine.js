@@ -26,10 +26,12 @@ export class Engine
     step(spheres)
     {
         let dt = performance.now() - this.last_step;
+
         if (dt < this.physics_step)
-        {
             return; // not time to step yet
-        }
+
+        if (dt > this.physics_step * 5) // i.e. if you skip more than 5 physics steps, don't try to catch up
+            this.last_step = performance.now() - this.physics_step;
 
         this.last_step += this.physics_step;
         
