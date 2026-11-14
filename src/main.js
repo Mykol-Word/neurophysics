@@ -19,10 +19,16 @@ const LEFT_WALL_X = -FLOOR_WIDTH/2 - WALL_THICKNESS/2;
 const RIGHT_WALL_X = FLOOR_WIDTH/2 + WALL_THICKNESS/2;
 const WALL_Y = FLOOR_Z + (WALL_HEIGHT - WALL_THICKNESS) / 2;
 
+// sphere constants
 const MIN_RADIUS = 0.3;
 const MAX_RADIUS = 1.2;
 const MIN_MASS = 1;
 const MAX_MASS = 10;
+
+// light constants
+const AMBIENT_INTENSITY = 0.6;
+const SUN_INTENSITY = 2.5;
+const SUN_POSITION = new THREE.Vector3(5, 10, 10);
 
 // create scene and camera
 const scene = new THREE.Scene();
@@ -33,6 +39,14 @@ const renderer = new THREE.WebGLRenderer();
 renderer.setSize( window.innerWidth, window.innerHeight );
 renderer.setAnimationLoop( animate );
 document.body.appendChild( renderer.domElement );
+
+// setup lighting, walls use basic material so only spheres are lit
+const ambient_light = new THREE.AmbientLight(0xffffff, AMBIENT_INTENSITY);
+scene.add(ambient_light);
+
+const sun_light = new THREE.DirectionalLight(0xffffff, SUN_INTENSITY);
+sun_light.position.copy(SUN_POSITION);
+scene.add(sun_light);
 
 // Reference for how to add geometry based on the first assignment
 

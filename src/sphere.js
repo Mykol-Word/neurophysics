@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 
+const sphere_geometry = new THREE.SphereGeometry(1, 32, 16);
+
 export class Sphere
 {
     constructor(x, y, radius, mass, color=0xff0000)
@@ -16,9 +18,8 @@ export class Sphere
 
     create_sphere(scene)
     {
-        const geometry = new THREE.SphereGeometry(1, 32, 16);
-        const material = new THREE.MeshBasicMaterial( { color: this.color } );
-        this.mesh = new THREE.Mesh(geometry, material);
+        const material = new THREE.MeshStandardMaterial( { color: this.color } );
+        this.mesh = new THREE.Mesh(sphere_geometry, material);
         this.mesh.scale.setScalar(this.radius);
         this.update_mesh();
 
