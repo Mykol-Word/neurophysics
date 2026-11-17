@@ -4,13 +4,14 @@ const sphere_geometry = new THREE.SphereGeometry(1, 32, 16);
 
 export class Sphere
 {
-    constructor(x, y, radius, mass, color=0xff0000)
+    constructor(x, y, radius, mass, bounciness=0.8, color=0xff0000)
     {
         this.position = new THREE.Vector2(x, y);
         this.velocity = new THREE.Vector2(0, 0);
 
         this.radius = radius;
         this.mass = mass;
+        this.bounciness = bounciness;
 
         this.color = color;
         this.mesh = null;
@@ -18,7 +19,12 @@ export class Sphere
 
     create_sphere(scene)
     {
-        const material = new THREE.MeshStandardMaterial( { color: this.color } );
+        // bouncier spheres look shinier
+        const material = new THREE.MeshStandardMaterial( {
+            color: this.color,
+            roughness: 1 - this.bounciness,
+            metalness: 0
+        } );
         this.mesh = new THREE.Mesh(sphere_geometry, material);
         this.mesh.scale.setScalar(this.radius);
         this.update_mesh();

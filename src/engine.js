@@ -83,7 +83,8 @@ export class Engine
                 if (speed_along_normal >= 0)
                     continue; // this means B is colliding with A but moving away from it already
 
-                let impulse = (-1 * (1 + this.momentum_preserve) * speed_along_normal) / (1.0 / sphere_A.mass + 1.0 / sphere_B.mass);
+                let bounciness = Math.min(sphere_A.bounciness, sphere_B.bounciness);
+                let impulse = (-1 * (1 + bounciness) * speed_along_normal) / (1.0 / sphere_A.mass + 1.0 / sphere_B.mass);
                 sphere_A.velocity.addScaledVector(normal, -impulse / sphere_A.mass);
                 sphere_B.velocity.addScaledVector(normal, impulse / sphere_B.mass);
             }
@@ -147,27 +148,27 @@ export class Engine
             const position = sphere.position;
             const velocity = sphere.velocity;
             const radius = sphere.radius;
-            const restitution = this.momentum_preserve;
+            const bounciness = sphere.bounciness;
 
             // left
             if (position.x - radius < this.min_x)
             {
                 position.x = this.min_x + radius;
-                if (velocity.x < 0) velocity.x *= -restitution;
+                if (velocity.x < 0) velocity.x *= -bounciness;
             }
 
             // right
             if (position.x + radius > this.max_x)
             {
                 position.x = this.max_x - radius;
-                if (velocity.x > 0) velocity.x *= -restitution;
+                if (velocity.x > 0) velocity.x *= -bounciness;
             }
 
             // floor
             if (position.y - radius < this.min_y)
             {
                 position.y = this.min_y + radius;
-                if (velocity.y < 0) velocity.y *= -restitution;
+                if (velocity.y < 0) velocity.y *= -bounciness;
             }
         }
     }

@@ -24,6 +24,8 @@ const MIN_RADIUS = 0.3;
 const MAX_RADIUS = 1.2;
 const MIN_MASS = 1;
 const MAX_MASS = 10;
+const MIN_BOUNCINESS = 0.1;
+const MAX_BOUNCINESS = 1;
 
 // light constants
 const AMBIENT_INTENSITY = 0.6;
@@ -96,11 +98,12 @@ window.addEventListener('click', (event) => {
 function spawn_sphere(x, y) {
 	const radius = THREE.MathUtils.randFloat(MIN_RADIUS, MAX_RADIUS);
 	const mass = THREE.MathUtils.randFloat(MIN_MASS, MAX_MASS);
+	const bounciness = THREE.MathUtils.randFloat(MIN_BOUNCINESS, MAX_BOUNCINESS);
 
 	x = THREE.MathUtils.clamp(x, -FLOOR_WIDTH/2 + radius, FLOOR_WIDTH/2 - radius);
 	y = Math.max(y, FLOOR_Z + WALL_THICKNESS/2 + radius);
 
-	const sphere = new Sphere(x, y, radius, mass, Math.random() * 0xffffff);
+	const sphere = new Sphere(x, y, radius, mass, bounciness, Math.random() * 0xffffff);
 	sphere.create_sphere(scene);
 	spheres.push(sphere);
 }
@@ -110,12 +113,12 @@ function animate() {
 	// cube.rotation.x += 0.01;
 	// cube.rotation.y += 0.01;
 
-	// spheres need the pos vel update from phys engine
+	// step physics then move meshes to new positions
+	engine.step(spheres);
+
 	for (const sphere of spheres) {
 		sphere.update_mesh();
 	}
-
-	engine.step(spheres);
 
 	// set info text like number of spheres and framerate
 	update_info(spheres.length);
