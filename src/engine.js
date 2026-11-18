@@ -3,7 +3,7 @@ import * as THREE from 'three';
 export class Engine
 {
     constructor(gravity, hz, friction, momentum_preserve, min_y, min_x, max_x,
-                resolution_iters=0.9, allowed_overlap=0.01, percent_restore=0.75)
+                resolution_iters=10, allowed_overlap=0.01, percent_restore=0.75)
     {
         this.last_step = performance.now(); // ms
         this.gravity = gravity;
