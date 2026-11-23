@@ -17,8 +17,9 @@ export class Wall
     create_wall(scene)
     {
         const geometry = new THREE.BoxGeometry( this.width, this.height, this.length);
-        const material = new THREE.MeshBasicMaterial( { color: this.color } );
+        const material = new THREE.MeshStandardMaterial( { color: this.color } );
         const wall = new THREE.Mesh( geometry, material );
+        wall.receiveShadow = true;
         wall.position.x = this.x;
         wall.position.y = this.y;
 

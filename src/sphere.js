@@ -27,6 +27,8 @@ export class Sphere
         } );
         this.mesh = new THREE.Mesh(sphere_geometry, material);
         this.mesh.scale.setScalar(this.radius);
+        this.mesh.castShadow = true;
+        this.mesh.receiveShadow = true;
         this.update_mesh();
 
         scene.add(this.mesh);

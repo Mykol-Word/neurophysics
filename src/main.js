@@ -31,6 +31,8 @@ const MAX_BOUNCINESS = 1;
 const AMBIENT_INTENSITY = 0.6;
 const SUN_INTENSITY = 2.5;
 const SUN_POSITION = new THREE.Vector3(5, 10, 10);
+const SHADOW_MAP_SIZE = 2048;
+const SHADOW_AREA = 15;
 
 // create scene and camera
 const scene = new THREE.Scene();
@@ -39,15 +41,25 @@ const camera = new THREE.PerspectiveCamera( CAMERA_FOV, window.innerWidth / wind
 // setup renderer and animation loop
 const renderer = new THREE.WebGLRenderer();
 renderer.setSize( window.innerWidth, window.innerHeight );
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.setAnimationLoop( animate );
 document.body.appendChild( renderer.domElement );
 
-// setup lighting, walls use basic material so only spheres are lit
+// setup lighting, sun casts shadows from spheres onto floor and walls
 const ambient_light = new THREE.AmbientLight(0xffffff, AMBIENT_INTENSITY);
 scene.add(ambient_light);
 
 const sun_light = new THREE.DirectionalLight(0xffffff, SUN_INTENSITY);
 sun_light.position.copy(SUN_POSITION);
+sun_light.castShadow = true;
+sun_light.shadow.mapSize.set(SHADOW_MAP_SIZE, SHADOW_MAP_SIZE);
+sun_light.shadow.camera.left = -SHADOW_AREA;
+sun_light.shadow.camera.right = SHADOW_AREA;
+sun_light.shadow.camera.top = SHADOW_AREA;
+sun_light.shadow.camera.bottom = -SHADOW_AREA;
+sun_light.shadow.camera.far = 50;
+sun_light.shadow.normalBias = 0.02;
 scene.add(sun_light);
 
 // Reference for how to add geometry based on the first assignment
