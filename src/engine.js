@@ -25,22 +25,26 @@ export class Engine
     // main physics step
     step(spheres)
     {
-        let dt = performance.now() - this.last_step;
+        let now = performance.now();
+        let dt = now - this.last_step;
 
         if (dt < this.physics_step)
             return; // not time to step yet
 
         if (dt > this.physics_step * 5) // i.e. if you skip more than 5 physics steps, don't try to catch up
-            this.last_step = performance.now() - this.physics_step;
+            this.last_step = now - this.physics_step;
 
-        this.last_step += this.physics_step;
-        
-        // steps:
-        this.apply_gravity(spheres, dt);
-        this.resolve_velocities(spheres);
-        this.resolve_positions(spheres);
-        this.resolve_boundaries(spheres);
-        this.apply_friction(spheres, dt)
+        while (now - this.last_step >= this.physics_step)
+        {
+            this.last_step += this.physics_step;
+
+            // steps:
+            this.apply_gravity(spheres, this.physics_step);
+            this.resolve_velocities(spheres);
+            this.resolve_positions(spheres);
+            this.resolve_boundaries(spheres);
+            this.apply_friction(spheres, this.physics_step);
+        }
     }
 
     apply_gravity(spheres, dt)
@@ -54,9 +58,9 @@ export class Engine
 
     apply_friction(spheres, dt)
     {
+        let friction_loss =  Math.pow(1.0 - this.friction, dt);
         for (const sphere of spheres)
         {
-            let friction_loss = (1.0 - this.friction);
             sphere.velocity.y *= friction_loss;
             sphere.velocity.x *= friction_loss;
         }
@@ -143,32 +147,35 @@ export class Engine
 
     resolve_boundaries(spheres)
     {
-        for (const sphere of spheres)
+        for (let iters = 0; iters < this.resolution_iters; iters++)
         {
-            const position = sphere.position;
-            const velocity = sphere.velocity;
-            const radius = sphere.radius;
-            const bounciness = sphere.bounciness;
-
-            // left
-            if (position.x - radius < this.min_x)
+            for (const sphere of spheres)
             {
-                position.x = this.min_x + radius;
-                if (velocity.x < 0) velocity.x *= -bounciness;
-            }
+                const position = sphere.position;
+                const velocity = sphere.velocity;
+                const radius = sphere.radius;
+                const bounciness = sphere.bounciness;
 
-            // right
-            if (position.x + radius > this.max_x)
-            {
-                position.x = this.max_x - radius;
-                if (velocity.x > 0) velocity.x *= -bounciness;
-            }
+                // left
+                if (position.x - radius < this.min_x)
+                {
+                    position.x = this.min_x + radius;
+                    if (velocity.x < 0) velocity.x *= -bounciness;
+                }
 
-            // floor
-            if (position.y - radius < this.min_y)
-            {
-                position.y = this.min_y + radius;
-                if (velocity.y < 0) velocity.y *= -bounciness;
+                // right
+                if (position.x + radius > this.max_x)
+                {
+                    position.x = this.max_x - radius;
+                    if (velocity.x > 0) velocity.x *= -bounciness;
+                }
+
+                // floor
+                if (position.y - radius < this.min_y)
+                {
+                    position.y = this.min_y + radius;
+                    if (velocity.y < 0) velocity.y *= -bounciness;
+                }
             }
         }
     }

@@ -88,9 +88,9 @@ const mouse = new THREE.Vector2();
 const click_pos = new THREE.Vector3();
 
 const engine = new Engine(
-    -0.00981,  // gravity
+    -0.0681,  // gravity
     60,    // physics Hz
-    0.003,      // friction
+    0.0001,      // friction
     0.8,    // momentum_preserve
 	FLOOR_Z + WALL_THICKNESS / 2, // min y (floor)
 	-FLOOR_WIDTH / 2, 			  // min x (left wall)
