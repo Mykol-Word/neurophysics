@@ -3,6 +3,7 @@ import { Wall } from "./wall.js";
 import { Sphere } from "./sphere.js";
 import { Engine } from "./engine.js";
 import { update_info } from "./info.js";
+import { SPHERE_TEXTURES } from "./texture.js";
 
 // set wall constants
 const CAMERA_Z = 12;
@@ -111,11 +112,12 @@ function spawn_sphere(x, y) {
 	const radius = THREE.MathUtils.randFloat(MIN_RADIUS, MAX_RADIUS);
 	const mass = THREE.MathUtils.randFloat(MIN_MASS, MAX_MASS);
 	const bounciness = THREE.MathUtils.randFloat(MIN_BOUNCINESS, MAX_BOUNCINESS);
+	const texture = SPHERE_TEXTURES[THREE.MathUtils.randInt(0, SPHERE_TEXTURES.length - 1)];
 
 	x = THREE.MathUtils.clamp(x, -FLOOR_WIDTH/2 + radius, FLOOR_WIDTH/2 - radius);
 	y = Math.max(y, FLOOR_Z + WALL_THICKNESS/2 + radius);
 
-	const sphere = new Sphere(x, y, radius, mass, bounciness, Math.random() * 0xffffff);
+	const sphere = new Sphere(x, y, radius, mass, bounciness, Math.random() * 0xffffff, texture);
 	sphere.create_sphere(scene);
 	spheres.push(sphere);
 }
