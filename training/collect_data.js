@@ -6,7 +6,7 @@ import { Engine } from '../src/engine.js';
 const NUM_SCENES = 20000;
 const STEPS_PER_SCENE = 120;
 const TEST_SCENE_EVERY = 10;
-const TRAIN_ROWS_PER_GROUP = 10000;
+const TRAIN_ROWS_PER_GROUP = 50000;
 const TEST_ROWS_PER_GROUP = 1000;
 
 const MIN_RADIUS = 0.3;
@@ -26,7 +26,7 @@ const MAX_BALLS = 30;
 const SPAWN_HEIGHT = 15;
 const MAX_START_SPEED = 0.075;
 
-const PAIR_DISTANCE = 2 * MAX_RADIUS;
+const PAIR_DISTANCE = 2 * MAX_RADIUS + 1.7; 
 const NEAR_GAP = 0.5;
 const BORDER_CLOSE = 0.000001;
 const NO_BALL = [0, 0, 0, 0, 0, 0, 0];
@@ -210,7 +210,7 @@ function record_step(engine, spheres, dataset)
 
 function save(dataset, name)
 {
-    let lines = [];
+    let file = fs.openSync(new URL(`./data/${name}.csv`, import.meta.url), 'w');
 
     console.log(name);
     for (const group of Object.keys(dataset.groups).sort())
@@ -218,11 +218,15 @@ function save(dataset, name)
         let sample = dataset.groups[group];
         console.log(`  ${group.padEnd(32)} kept ${sample.rows.length} of ${sample.num_seen}`);
 
+        // written one group at a time since the whole file is too big for one string
+        let lines = [];
         for (const row of sample.rows)
             lines.push(row.map(value => value.toPrecision(7)).join(','));
+
+        fs.writeSync(file, lines.join('\n') + '\n');
     }
 
-    fs.writeFileSync(new URL(`./data/${name}.csv`, import.meta.url), lines.join('\n') + '\n');
+    fs.closeSync(file);
 }
 
 

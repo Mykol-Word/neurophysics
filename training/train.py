@@ -4,15 +4,17 @@ import torch
 
 from model import PairModel, NUM_INPUTS, SPEED_SCALE
 
-SCALE = 2
+SCALE = 8
 
-EPOCHS = 20
-BATCH_SIZE = 256
-LEARNING_RATE = 0.001
+EPOCHS = 100
+BATCH_SIZE = 2048
+LEARNING_RATE = 0.003
 
 # each row is the inputs then the outputs in the order listed in model.py
 TRAIN_FILE = "data/train.csv"
 TEST_FILE = "data/test.csv"
+
+DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
 
 
 def load_data(file_name):
@@ -22,7 +24,7 @@ def load_data(file_name):
         for row in csv.reader(file):
             rows.append([float(value) for value in row])
 
-    rows = torch.tensor(rows)
+    rows = torch.tensor(rows, device=DEVICE)
 
     inputs = rows[:, :NUM_INPUTS]
     outputs = rows[:, NUM_INPUTS:]
@@ -39,7 +41,7 @@ def train(model, inputs, outputs):
     optimizer = torch.optim.Adam(model.parameters(), lr=LEARNING_RATE)
 
     for epoch in range(EPOCHS):
-        shuffled = torch.randperm(len(inputs))
+        shuffled = torch.randperm(len(inputs), device=DEVICE)
         total_loss = 0.0
         num_batches = 0
 
@@ -52,10 +54,10 @@ def train(model, inputs, outputs):
             loss.backward()
             optimizer.step()
 
-            total_loss += loss.item()
+            total_loss += loss.detach()
             num_batches += 1
 
-        print(f"epoch {epoch + 1:3d}   loss {total_loss / num_batches:.6f}")
+        print(f"epoch {epoch + 1:3d}   loss {total_loss.item() / num_batches:.6f}")
 
 
 def test(model, inputs, outputs):
@@ -69,9 +71,10 @@ if __name__ == "__main__":
     train_inputs, train_outputs = load_data(TRAIN_FILE)
     test_inputs, test_outputs = load_data(TEST_FILE)
 
-    model = PairModel(scale=SCALE)
+    print(f"training on {DEVICE}")
+    model = PairModel(scale=SCALE).to(DEVICE)
 
     train(model, train_inputs, train_outputs)
     test(model, test_inputs, test_outputs)
 
-    torch.save(model.state_dict(), "pair_model.pt")
+    torch.save(model.cpu().state_dict(), "pair_model.pt")
