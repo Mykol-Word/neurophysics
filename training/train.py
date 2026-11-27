@@ -10,7 +10,7 @@ EPOCHS = 20
 BATCH_SIZE = 256
 LEARNING_RATE = 0.001
 
-# each row is the 14 inputs then the 4 outputs, in the order listed in model.py
+# each row is the inputs then the outputs in the order listed in model.py
 TRAIN_FILE = "data/train.csv"
 TEST_FILE = "data/test.csv"
 
