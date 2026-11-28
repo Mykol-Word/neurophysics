@@ -6,7 +6,7 @@ from model import PairModel, NUM_INPUTS, SPEED_SCALE
 
 SCALE = 8
 
-EPOCHS = 100
+EPOCHS = 20
 BATCH_SIZE = 2048
 LEARNING_RATE = 0.003
 

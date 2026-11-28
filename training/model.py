@@ -13,8 +13,10 @@ POSITION_SCALE = 10.0
 GRAVITY_SCALE = 0.1
 FRICTION_SCALE = 0.001
 
-# A.x, A.y, A.vx, A.vy, A.radius, A.mass, A.bounciness, B.x, B.y, B.vx, B.vy, B.radius, B.mass, B.bounciness, relative_x, relative_y, gravity, friction
-NUM_INPUTS = 18
+# A.x, A.y, A.vx, A.vy, A.radius, A.mass, A.bounciness, A.ray_right, A.ray_left, A.ray_up, A.ray_down,
+# B.x, B.y, B.vx, B.vy, B.radius, B.mass, B.bounciness, B.ray_right, B.ray_left, B.ray_up, B.ray_down,
+# relative_x, relative_y, gravity, friction
+NUM_INPUTS = 26
 
 # A.vx, A.vy, B.vx, B.vy
 NUM_OUTPUTS = 4
@@ -37,7 +39,7 @@ class PairModel(nn.Module):
 
     def forward(self, pairs):
         velocity_A = pairs[:, 2:4]
-        velocity_B = pairs[:, 9:11]
+        velocity_B = pairs[:, 13:15]
 
         # scale everything to be roughly between -1 and 1 so the network trains well
         scaled = pairs.clone()
@@ -45,13 +47,15 @@ class PairModel(nn.Module):
         scaled[:, 2:4] /= SPEED_SCALE     # A velocity
         scaled[:, 4] /= MAX_RADIUS        # A radius
         scaled[:, 5] /= MAX_MASS          # A mass
-        scaled[:, 7:9] /= POSITION_SCALE  # B position
-        scaled[:, 9:11] /= SPEED_SCALE    # B velocity
-        scaled[:, 11] /= MAX_RADIUS       # B radius
-        scaled[:, 12] /= MAX_MASS         # B mass
-        scaled[:, 14:16] /= PAIR_DISTANCE # relative position
-        scaled[:, 16] /= GRAVITY_SCALE    # gravity
-        scaled[:, 17] /= FRICTION_SCALE   # friction
+        scaled[:, 7:11] /= POSITION_SCALE # A rays
+        scaled[:, 11:13] /= POSITION_SCALE # B position
+        scaled[:, 13:15] /= SPEED_SCALE   # B velocity
+        scaled[:, 15] /= MAX_RADIUS       # B radius
+        scaled[:, 16] /= MAX_MASS         # B mass
+        scaled[:, 18:22] /= POSITION_SCALE # B rays
+        scaled[:, 22:24] /= PAIR_DISTANCE # relative position
+        scaled[:, 24] /= GRAVITY_SCALE    # gravity
+        scaled[:, 25] /= FRICTION_SCALE   # friction
 
         # the network predicts the change in velocity
         change = self.network(scaled) * SPEED_SCALE

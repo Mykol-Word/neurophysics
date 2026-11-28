@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import * as ort from 'onnxruntime-web';
 import { Engine } from './engine.js';
+import { get_raycasts } from './raycasts.js';
 
 const PAIR_DISTANCE = 2 * 1.2 + 1.7;
-const NO_BALL = [0, 0, 0, 0, 0, 0, 0];
+const NO_BALL = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
 
 export class NeuralEngine extends Engine
 {
@@ -40,7 +41,7 @@ export class NeuralEngine extends Engine
         let pairs = [];
 
         for (const sphere of spheres)
-            rows.push(this.make_row(sphere, null));
+            rows.push(this.make_row(sphere, null, spheres));
 
         for (let i = 0; i < spheres.length; i++)
         {
@@ -49,7 +50,7 @@ export class NeuralEngine extends Engine
                 if (spheres[i].position.distanceTo(spheres[j].position) < PAIR_DISTANCE)
                 {
                     pairs.push([i, j]);
-                    rows.push(this.make_row(spheres[i], spheres[j]));
+                    rows.push(this.make_row(spheres[i], spheres[j], spheres));
                 }
             }
         }
@@ -81,23 +82,24 @@ export class NeuralEngine extends Engine
         }
     }
 
-    make_row(sphere_A, sphere_B)
+    make_row(sphere_A, sphere_B, spheres)
     {
         let settings = [this.gravity, this.friction];
 
         if (sphere_B === null)
-            return ball_inputs(sphere_A).concat(NO_BALL, [0, 0], settings);
+            return this.ball_inputs(sphere_A, spheres).concat(NO_BALL, [0, 0], settings);
 
         let relative = [sphere_B.position.x - sphere_A.position.x, sphere_B.position.y - sphere_A.position.y];
 
-        return ball_inputs(sphere_A).concat(ball_inputs(sphere_B), relative, settings);
+        return this.ball_inputs(sphere_A, spheres).concat(this.ball_inputs(sphere_B, spheres), relative, settings);
     }
-}
 
+    ball_inputs(sphere, spheres)
+    {
+        let state = [sphere.position.x, sphere.position.y, sphere.velocity.x, sphere.velocity.y, sphere.radius, sphere.mass, sphere.bounciness];
 
-function ball_inputs(sphere)
-{
-    return [sphere.position.x, sphere.position.y, sphere.velocity.x, sphere.velocity.y, sphere.radius, sphere.mass, sphere.bounciness];
+        return state.concat(get_raycasts(sphere, spheres, this));
+    }
 }
 
 function velocity_at(output, row, offset)

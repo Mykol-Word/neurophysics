@@ -2,11 +2,12 @@ import * as fs from 'fs';
 import * as THREE from 'three';
 import { Sphere } from '../src/sphere.js';
 import { Engine } from '../src/engine.js';
+import { get_raycasts } from '../src/raycasts.js';
 
-const NUM_SCENES = 20000;
+const NUM_SCENES = 6000;
 const STEPS_PER_SCENE = 120;
 const TEST_SCENE_EVERY = 10;
-const TRAIN_ROWS_PER_GROUP = 50000;
+const TRAIN_ROWS_PER_GROUP = 10000;
 const TEST_ROWS_PER_GROUP = 1000;
 
 const MIN_RADIUS = 0.3;
@@ -26,10 +27,19 @@ const MAX_BALLS = 30;
 const SPAWN_HEIGHT = 15;
 const MAX_START_SPEED = 0.075;
 
+// click scenes copy the real sim where balls are added one at a time at rest
+const CLICK_SCENE_CHANCE = 0.5;
+const CLICK_SCENE_STEPS = 600;
+const CLICK_CHANCE = 0.05;
+
+const PERTURB_CHANCE = 0.25;
+const POSITION_NOISE = 0.3;
+const VELOCITY_NOISE = 0.01;
+
 const PAIR_DISTANCE = 2 * MAX_RADIUS + 1.7; 
 const NEAR_GAP = 0.5;
 const BORDER_CLOSE = 0.000001;
-const NO_BALL = [0, 0, 0, 0, 0, 0, 0];
+const NO_BALL = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
 
 
 function random_engine()
@@ -38,6 +48,25 @@ function random_engine()
     let friction = THREE.MathUtils.randFloat(0, MAX_FRICTION);
 
     return new Engine(gravity, HZ, friction, 0, MIN_Y, -FLOOR_WIDTH / 2, FLOOR_WIDTH / 2);
+}
+
+
+function random_sphere(spawn_width, spawn_height, max_speed)
+{
+    let radius = THREE.MathUtils.randFloat(MIN_RADIUS, MAX_RADIUS);
+    let mass = THREE.MathUtils.randFloat(MIN_MASS, MAX_MASS);
+    let bounciness = THREE.MathUtils.randFloat(MIN_BOUNCINESS, MAX_BOUNCINESS);
+
+    let x = THREE.MathUtils.randFloat(-spawn_width / 2 + radius, spawn_width / 2 - radius);
+    let y = THREE.MathUtils.randFloat(MIN_Y + radius, MIN_Y + spawn_height);
+
+    let sphere = new Sphere(x, y, radius, mass, bounciness);
+
+    let angle = THREE.MathUtils.randFloat(0, 2 * Math.PI);
+    let speed = THREE.MathUtils.randFloat(0, max_speed);
+    sphere.velocity.set(Math.cos(angle) * speed, Math.sin(angle) * speed);
+
+    return sphere;
 }
 
 
@@ -52,30 +81,33 @@ function random_scene()
     let start_speed = THREE.MathUtils.randFloat(0, MAX_START_SPEED);
 
     for (let i = 0; i < num_balls; i++)
-    {
-        let radius = THREE.MathUtils.randFloat(MIN_RADIUS, MAX_RADIUS);
-        let mass = THREE.MathUtils.randFloat(MIN_MASS, MAX_MASS);
-        let bounciness = THREE.MathUtils.randFloat(MIN_BOUNCINESS, MAX_BOUNCINESS);
-
-        let x = THREE.MathUtils.randFloat(-spawn_width / 2 + radius, spawn_width / 2 - radius);
-        let y = THREE.MathUtils.randFloat(MIN_Y + radius, MIN_Y + spawn_height);
-
-        let sphere = new Sphere(x, y, radius, mass, bounciness);
-
-        let angle = THREE.MathUtils.randFloat(0, 2 * Math.PI);
-        let speed = THREE.MathUtils.randFloat(0, start_speed);
-        sphere.velocity.set(Math.cos(angle) * speed, Math.sin(angle) * speed);
-
-        spheres.push(sphere);
-    }
+        spheres.push(random_sphere(spawn_width, spawn_height, start_speed));
 
     return spheres;
 }
 
 
-function ball_inputs(sphere)
+// pushes every ball a random amount so some end up a bit inside each other or the floor and walls
+// like they do when the neural engine is a little off
+function perturb(spheres)
 {
-    return [sphere.position.x, sphere.position.y, sphere.velocity.x, sphere.velocity.y, sphere.radius, sphere.mass, sphere.bounciness];
+    let strength = THREE.MathUtils.randFloat(0, 1);
+
+    for (const sphere of spheres)
+    {
+        sphere.position.x += THREE.MathUtils.randFloat(-1, 1) * POSITION_NOISE * strength;
+        sphere.position.y += THREE.MathUtils.randFloat(-1, 1) * POSITION_NOISE * strength;
+        sphere.velocity.x += THREE.MathUtils.randFloat(-1, 1) * VELOCITY_NOISE * strength;
+        sphere.velocity.y += THREE.MathUtils.randFloat(-1, 1) * VELOCITY_NOISE * strength;
+    }
+}
+
+
+function ball_inputs(sphere, spheres, engine)
+{
+    let state = [sphere.position.x, sphere.position.y, sphere.velocity.x, sphere.velocity.y, sphere.radius, sphere.mass, sphere.bounciness];
+
+    return state.concat(get_raycasts(sphere, spheres, engine));
 }
 
 
@@ -91,6 +123,25 @@ function make_row(A_before, B_before, relative, engine, A_after, B_after)
     let settings = [engine.gravity, engine.friction];
 
     return A_before.concat(B_before, relative, settings, A_after, B_after);
+}
+
+
+// the same row flipped left to right, which is just as valid since the walls are the same distance from the center
+function mirror_row(row)
+{
+    let mirrored = row.slice();
+
+    let x_columns = [0, 2, 11, 13, 22, 26, 28]; // A.x, A.vx, B.x, B.vx, relative_x, A.vx after, B.vx after
+    for (const column of x_columns)
+        mirrored[column] = -mirrored[column];
+
+    // the right and left rays swap
+    mirrored[7] = row[8];
+    mirrored[8] = row[7];
+    mirrored[18] = row[19];
+    mirrored[19] = row[18];
+
+    return mirrored;
 }
 
 
@@ -173,9 +224,13 @@ function add_row(dataset, group, row)
 // each ball is recorded once with every ball within PAIR_DISTANCE, or once by itself if there are none
 function record_step(engine, spheres, dataset)
 {
+    let perturbed = Math.random() < PERTURB_CHANCE;
+    if (perturbed)
+        perturb(spheres);
+
     let before = [];
     for (const sphere of spheres)
-        before.push(ball_inputs(sphere));
+        before.push(ball_inputs(sphere, spheres, engine));
 
     engine.step_once(spheres);
 
@@ -196,13 +251,17 @@ function record_step(engine, spheres, dataset)
             has_neighbor = true;
 
             let row = make_row(before[i], before[j], [relative_x, relative_y], engine, velocity_of(sphere_A), velocity_of(sphere_B));
-            add_row(dataset, get_group(sphere_A, sphere_B, spheres), row);
+            let group = (perturbed ? 'perturbed,' : 'normal,') + get_group(sphere_A, sphere_B, spheres);
+            add_row(dataset, group, row);
+            add_row(dataset, group, mirror_row(row));
         }
 
         if (!has_neighbor)
         {
             let row = make_row(before[i], NO_BALL, [0, 0], engine, velocity_of(sphere_A), [0, 0]);
-            add_row(dataset, get_group(sphere_A, null, spheres), row);
+            let group = (perturbed ? 'perturbed,' : 'normal,') + get_group(sphere_A, null, spheres);
+            add_row(dataset, group, row);
+            add_row(dataset, group, mirror_row(row));
         }
     }
 }
@@ -236,11 +295,19 @@ let test = { groups: {}, rows_per_group: TEST_ROWS_PER_GROUP };
 for (let scene = 0; scene < NUM_SCENES; scene++)
 {
     let engine = random_engine();
-    let spheres = random_scene();
     let dataset = (scene % TEST_SCENE_EVERY === 0) ? test : train;
+    let is_click_scene = Math.random() < CLICK_SCENE_CHANCE;
 
-    for (let step = 0; step < STEPS_PER_SCENE; step++)
+    let spheres = is_click_scene ? [] : random_scene();
+    let num_steps = is_click_scene ? CLICK_SCENE_STEPS : STEPS_PER_SCENE;
+
+    for (let step = 0; step < num_steps; step++)
+    {
+        if (is_click_scene && spheres.length < MAX_BALLS && Math.random() < CLICK_CHANCE)
+            spheres.push(random_sphere(FLOOR_WIDTH, SPAWN_HEIGHT, 0));
+
         record_step(engine, spheres, dataset);
+    }
 
     if ((scene + 1) % 1000 === 0)
         console.log(`scene ${scene + 1} / ${NUM_SCENES}`);
