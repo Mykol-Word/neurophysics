@@ -122,6 +122,20 @@ function spawn_sphere(x, y) {
 	spheres.push(sphere);
 }
 
+// press r to remove all spheres
+window.addEventListener('keydown', (event) => {
+	if (event.key.toLowerCase() === 'r') {
+		reset_spheres();
+	}
+});
+
+function reset_spheres() {
+	for (const sphere of spheres) {
+		sphere.remove_sphere(scene);
+	}
+	spheres.length = 0;
+}
+
 function animate() {
 
 	// cube.rotation.x += 0.01;

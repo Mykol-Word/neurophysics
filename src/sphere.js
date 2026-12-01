@@ -54,4 +54,10 @@ export class Sphere
         this.mesh.position.x = this.position.x;
         this.mesh.position.y = this.position.y;
     }
+
+    remove_sphere(scene)
+    {
+        scene.remove(this.mesh);
+        this.mesh.material.dispose(); // geometry is shared so only free the material
+    }
 }
