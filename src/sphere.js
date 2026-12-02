@@ -29,6 +29,7 @@ export class Sphere
             metalness: 0
         } );
         this.mesh = new THREE.Mesh(sphere_geometry, material);
+        this.mesh.userData.sphere = this; // lets a raycast hit find its sphere
         this.mesh.scale.setScalar(this.radius);
         this.mesh.castShadow = true;
         this.mesh.receiveShadow = true;

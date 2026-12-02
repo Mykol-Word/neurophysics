@@ -7,3 +7,16 @@
     z-index: 10;
     white-space: pre-line;
 }
+
+#hover_info {
+    display: none;
+    position: absolute;
+    padding: 8px 12px;
+    background: rgba(0, 0, 0, 0.7);
+    border-radius: 6px;
+    color: white;
+    font-size: 16px;
+    z-index: 10;
+    white-space: pre-line;
+    pointer-events: none;
+}

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { Wall } from "./wall.js";
 import { Sphere } from "./sphere.js";
 import { Engine } from "./engine.js";
-import { update_info } from "./info.js";
+import { update_info, update_hover_info } from "./info.js";
 import { SPHERE_TEXTURES } from "./texture.js";
 
 // set wall constants
@@ -47,6 +47,13 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.setAnimationLoop( animate );
 document.body.appendChild( renderer.domElement );
 
+// keep camera and canvas matched to the window size
+window.addEventListener('resize', () => {
+	camera.aspect = window.innerWidth / window.innerHeight;
+	camera.updateProjectionMatrix();
+	renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
 // setup lighting, sun casts shadows from spheres onto floor and walls
 const ambient_light = new THREE.AmbientLight(0xffffff, AMBIENT_INTENSITY);
 scene.add(ambient_light);
@@ -87,6 +94,8 @@ const raycaster = new THREE.Raycaster();
 const click_plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
 const mouse = new THREE.Vector2();
 const click_pos = new THREE.Vector3();
+const mouse_screen = new THREE.Vector2(); // pixels, used for hover info
+let mouse_on_page = false;
 
 const engine = new Engine(
     -0.0681,  // gravity
@@ -98,15 +107,39 @@ const engine = new Engine(
 	FLOOR_WIDTH / 2,			  // max x (right wall)
 );
 
-window.addEventListener('click', (event) => {
-	mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
-	mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
-
+// point the raycaster from the camera through a pixel on screen
+function set_ray_from_screen(x, y) {
+	mouse.x = (x / window.innerWidth) * 2 - 1;
+	mouse.y = -(y / window.innerHeight) * 2 + 1;
 	raycaster.setFromCamera(mouse, camera);
+}
+
+window.addEventListener('click', (event) => {
+	set_ray_from_screen(event.clientX, event.clientY);
 	if (raycaster.ray.intersectPlane(click_plane, click_pos)) {
 		spawn_sphere(click_pos.x, click_pos.y);
 	}
 });
+
+// only save the mouse here, the raycast happens once per frame in animate
+window.addEventListener('mousemove', (event) => {
+	mouse_screen.set(event.clientX, event.clientY);
+	mouse_on_page = true;
+});
+
+document.documentElement.addEventListener('mouseleave', () => {
+	mouse_on_page = false;
+});
+
+function get_hovered_sphere() {
+	if (!mouse_on_page || spheres.length === 0) {
+		return null;
+	}
+
+	set_ray_from_screen(mouse_screen.x, mouse_screen.y);
+	const hits = raycaster.intersectObjects(spheres.map(s => s.mesh), false);
+	return hits.length > 0 ? hits[0].object.userData.sphere : null;
+}
 
 function spawn_sphere(x, y) {
 	const radius = THREE.MathUtils.randFloat(MIN_RADIUS, MAX_RADIUS);
@@ -150,5 +183,6 @@ function animate() {
 
 	// set info text like number of spheres and framerate
 	update_info(spheres.length);
+	update_hover_info(get_hovered_sphere(), mouse_screen.x, mouse_screen.y);
 	renderer.render( scene, camera );
 }
