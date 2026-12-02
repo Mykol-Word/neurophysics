@@ -16,8 +16,8 @@ MAX_NEIGHBORS = 6
 NEIGHBOR_GAP = 1.0
 NEIGHBOR_REACH = 2 * MAX_RADIUS + NEIGHBOR_GAP
 
-# x, y, vx, vy, radius, mass, bounciness, ray right, ray left, ray up, ray down, gravity, friction
-BALL_SIZE = 13
+# vx, vy, radius, mass, bounciness, ray right, ray left, ray up, ray down, gravity, friction
+BALL_SIZE = 11
 
 # relative x, y, vx, vy, gap, own radius, mass, bounciness, its radius, mass, bounciness, 1 (0 for an empty slot)
 NEIGHBOR_SIZE = 12
@@ -29,7 +29,7 @@ NUM_OUTPUTS = 4
 MOVE_SCALE = SPEED_SCALE * STEP_MS
 
 # divide by these so everything is roughly between -1 and 1 and the network trains well
-BALL_SCALES = [POSITION_SCALE, POSITION_SCALE, SPEED_SCALE, SPEED_SCALE, MAX_RADIUS, MAX_MASS, 1,
+BALL_SCALES = [SPEED_SCALE, SPEED_SCALE, MAX_RADIUS, MAX_MASS, 1,
                POSITION_SCALE, POSITION_SCALE, POSITION_SCALE, POSITION_SCALE, GRAVITY_SCALE, FRICTION_SCALE]
 NEIGHBOR_SCALES = [NEIGHBOR_REACH, NEIGHBOR_REACH, SPEED_SCALE, SPEED_SCALE, NEIGHBOR_GAP,
                    MAX_RADIUS, MAX_MASS, 1, MAX_RADIUS, MAX_MASS, 1]
@@ -75,7 +75,7 @@ class BallModel(nn.Module):
 
         # the network predicts the change in velocity, and how far the ball moves past what its velocity
         # alone would take it, like getting pushed back out of the floor or another ball
-        velocity = ball[:, 2:4]
+        velocity = ball[:, 0:2]
         new_velocity = velocity + change[:, 0:2]
         moved = velocity * STEP_MS + change[:, 2:4]
 

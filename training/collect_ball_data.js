@@ -105,7 +105,7 @@ function mirror_row(row)
 {
     let mirrored = row.slice();
 
-    let x_columns = [0, 2, NUM_INPUTS, NUM_INPUTS + 2]; // x, vx, vx after, moved x
+    let x_columns = [0, NUM_INPUTS, NUM_INPUTS + 2]; // vx, vx after, moved x
     for (let n = 0; n < MAX_NEIGHBORS; n++)
     {
         let start = BALL_SIZE + n * NEIGHBOR_SIZE;
@@ -116,8 +116,8 @@ function mirror_row(row)
         mirrored[column] = -mirrored[column];
 
     // the right and left rays swap
-    mirrored[7] = row[8];
-    mirrored[8] = row[7];
+    mirrored[5] = row[6];
+    mirrored[6] = row[5];
 
     return mirrored;
 }

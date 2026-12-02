@@ -3,20 +3,20 @@ import { get_raycasts } from './raycasts.js';
 // should match training/model.py
 export const MAX_NEIGHBORS = 6;
 export const NEIGHBOR_GAP = 1.0; // balls closer than this can hit each other within a step
-export const BALL_SIZE = 13;
+export const BALL_SIZE = 11;
 export const NEIGHBOR_SIZE = 12;
 export const NUM_INPUTS = BALL_SIZE + MAX_NEIGHBORS * NEIGHBOR_SIZE;
 
 const EMPTY_NEIGHBOR = new Array(NEIGHBOR_SIZE).fill(0);
 
 
-// ball: x, y, vx, vy, radius, mass, bounciness, ray right, ray left, ray up, ray down, gravity, friction
+// ball: vx, vy, radius, mass, bounciness, ray right, ray left, ray up, ray down, gravity, friction
 // then each neighbor: relative x, y, vx, vy, gap, own radius, mass, bounciness, its radius, mass, bounciness, 1
 // empty neighbor slots are all 0, the last 1 tells the model the neighbor is real
+// no x or y, the floor is flat so only the distances from the rays and neighbors matter, not where the ball is
 export function get_model_inputs(sphere, spheres, engine)
 {
-    let inputs = [sphere.position.x, sphere.position.y, sphere.velocity.x, sphere.velocity.y,
-                  sphere.radius, sphere.mass, sphere.bounciness];
+    let inputs = [sphere.velocity.x, sphere.velocity.y, sphere.radius, sphere.mass, sphere.bounciness];
     inputs.push(...get_raycasts(sphere, spheres, engine), engine.gravity, engine.friction);
 
     let neighbors = get_neighbors(sphere, spheres);
