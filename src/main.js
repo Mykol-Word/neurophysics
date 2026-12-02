@@ -3,6 +3,7 @@ import { Wall } from "./wall.js";
 import { Sphere } from "./sphere.js";
 import { Engine } from "./engine.js";
 import { NeuralEngine } from "./neural_engine.js";
+import { BallEngine } from "./ball_engine.js";
 import { update_info, update_hover_info } from "./info.js";
 import { SPHERE_TEXTURES } from "./texture.js";
 
@@ -108,10 +109,13 @@ const ENGINE_SETTINGS = [
 	FLOOR_WIDTH / 2,			  // max x (right wall)
 ];
 
-// both engines share the same settings, press e to switch between them
-const regular_engine = new Engine(...ENGINE_SETTINGS);
-const neural_engine = new NeuralEngine(...ENGINE_SETTINGS);
-let engine = neural_engine;
+// all engines share the same settings, press e to switch between them
+const engines = [
+	{ name: 'Regular', engine: new Engine(...ENGINE_SETTINGS) },
+	{ name: 'Neural', engine: new NeuralEngine(...ENGINE_SETTINGS) },
+	{ name: 'Ball', engine: new BallEngine(...ENGINE_SETTINGS) },
+];
+let engine_index = 1;
 
 // point the raycaster from the camera through a pixel on screen
 function set_ray_from_screen(x, y) {
@@ -173,8 +177,8 @@ window.addEventListener('keydown', (event) => {
 });
 
 function switch_engine() {
-	engine = engine === neural_engine ? regular_engine : neural_engine;
-	engine.last_step = performance.now(); // so it doesnt try to catch up on time it wasnt running
+	engine_index = (engine_index + 1) % engines.length;
+	engines[engine_index].engine.last_step = performance.now(); // so it doesnt try to catch up on time it wasnt running
 }
 
 function reset_spheres() {
@@ -190,6 +194,7 @@ function animate() {
 	// cube.rotation.y += 0.01;
 
 	// step physics then move meshes to new positions
+	const { name, engine } = engines[engine_index];
 	engine.step(spheres);
 
 	for (const sphere of spheres) {
@@ -197,7 +202,7 @@ function animate() {
 	}
 
 	// set info text like number of spheres and framerate
-	update_info(spheres.length, engine === neural_engine ? 'Neural' : 'Regular');
+	update_info(spheres.length, name);
 	update_hover_info(get_hovered_sphere(), mouse_screen.x, mouse_screen.y);
 	renderer.render( scene, camera );
 }
