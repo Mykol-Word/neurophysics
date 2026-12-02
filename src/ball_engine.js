@@ -7,15 +7,14 @@ const NUM_OUTPUTS = 4;
 
 export class BallEngine extends Engine
 {
-    // model is a url in the browser, or the file's bytes when running in node
-    constructor(gravity, hz, friction, momentum_preserve, min_y, min_x, max_x, model='/ball_model.onnx')
+    constructor(gravity, hz, friction, momentum_preserve, min_y, min_x, max_x)
     {
         super(gravity, hz, friction, momentum_preserve, min_y, min_x, max_x);
 
         this.session = null;
         this.running = false;
 
-        this.ready = ort.InferenceSession.create(model)
+        ort.InferenceSession.create('/ball_model.onnx')
             .then(session => this.session = session)
             .catch(error => console.error('could not load the ball model', error));
     }
