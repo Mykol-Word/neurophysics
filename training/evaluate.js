@@ -1,5 +1,4 @@
 import * as fs from 'fs';
-import * as THREE from 'three';
 import * as ort from 'onnxruntime-web';
 import { Sphere } from '../src/sphere.js';
 import { Engine } from '../src/engine.js';
@@ -14,6 +13,7 @@ const STEPS = 900;       // 15 seconds
 const WARMUP_STEPS = 30; // balls can spawn inside each other, so give them time to separate before measuring
 const MIN_BALLS = 10;
 const MAX_BALLS = 40;
+const SEED = 1;          // same scenes every run so results can be compared between models
 
 const MIN_RADIUS = 0.3;
 const MAX_RADIUS = 1.2;
@@ -33,21 +33,37 @@ const ESCAPED = 1; // a ball this far past the floor or a wall is gone for good
 console.error = () => {};
 
 
+// Math.random can't be seeded, this is a small random number generator that can (mulberry32)
+let seed = SEED;
+function random()
+{
+    seed = (seed + 0x6D2B79F5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+
+function random_between(min, max)
+{
+    return min + random() * (max - min);
+}
+
+
 // plain numbers so every engine gets the exact same scenes
 function random_scene()
 {
     let balls = [];
-    let num_balls = THREE.MathUtils.randInt(MIN_BALLS, MAX_BALLS);
+    let num_balls = Math.floor(random_between(MIN_BALLS, MAX_BALLS + 1));
 
     for (let i = 0; i < num_balls; i++)
     {
-        let radius = THREE.MathUtils.randFloat(MIN_RADIUS, MAX_RADIUS);
+        let radius = random_between(MIN_RADIUS, MAX_RADIUS);
         balls.push({
-            x: THREE.MathUtils.randFloat(-FLOOR_WIDTH / 2 + radius, FLOOR_WIDTH / 2 - radius),
-            y: THREE.MathUtils.randFloat(MIN_Y + radius, SPAWN_TOP),
+            x: random_between(-FLOOR_WIDTH / 2 + radius, FLOOR_WIDTH / 2 - radius),
+            y: random_between(MIN_Y + radius, SPAWN_TOP),
             radius: radius,
-            mass: THREE.MathUtils.randFloat(MIN_MASS, MAX_MASS),
-            bounciness: THREE.MathUtils.randFloat(MIN_BOUNCINESS, MAX_BOUNCINESS),
+            mass: random_between(MIN_MASS, MAX_MASS),
+            bounciness: random_between(MIN_BOUNCINESS, MAX_BOUNCINESS),
         });
     }
 
@@ -55,31 +71,42 @@ function random_scene()
 }
 
 
+// keeps the worst value seen and the average over every ball on every measured step
+function new_stat()
+{
+    return { worst: 0, total: 0 };
+}
+
+function add(stat, value)
+{
+    stat.worst = Math.max(stat.worst, value);
+    stat.total += Math.max(value, 0);
+}
+
+
 function measure(spheres, results)
 {
     for (const sphere of spheres)
     {
-        let floor_sink = MIN_Y - (sphere.position.y - sphere.radius);
-        let wall_sink = Math.abs(sphere.position.x) + sphere.radius - FLOOR_WIDTH / 2;
+        add(results.floor_sink, MIN_Y - (sphere.position.y - sphere.radius));
+        add(results.wall_sink, Math.abs(sphere.position.x) + sphere.radius - FLOOR_WIDTH / 2);
 
-        results.floor_sink = Math.max(results.floor_sink, floor_sink);
-        results.wall_sink = Math.max(results.wall_sink, wall_sink);
-    }
+        // each ball's overlap is how far it is inside every other ball added up
+        let overlap = 0;
+        for (const other of spheres)
+            if (other !== sphere)
+                overlap += Math.max(sphere.radius + other.radius - sphere.position.distanceTo(other.position), 0);
 
-    for (let i = 0; i < spheres.length; i++)
-    {
-        for (let j = i + 1; j < spheres.length; j++)
-        {
-            let overlap = spheres[i].radius + spheres[j].radius - spheres[i].position.distanceTo(spheres[j].position);
-            results.overlap = Math.max(results.overlap, overlap);
-        }
+        add(results.overlap, overlap);
+        results.samples++;
     }
 }
 
 
 async function evaluate(engine, scenes)
 {
-    let results = { floor_sink: 0, wall_sink: 0, overlap: 0, end_speed: 0, escaped: 0, ms_per_step: 0 };
+    let results = { floor_sink: new_stat(), wall_sink: new_stat(), overlap: new_stat(), samples: 0,
+                    end_speed: 0, escaped: 0, ms_per_step: 0 };
 
     for (const scene of scenes)
     {
@@ -118,6 +145,13 @@ async function with_model(engine, model_file)
 }
 
 
+// average / worst
+function show(stat, samples)
+{
+    return `${(stat.total / samples).toFixed(4)} / ${stat.worst.toFixed(3)}`;
+}
+
+
 let engines = [
     { name: 'Regular', engine: new Engine(...SETTINGS) },
     { name: 'Neural', engine: await with_model(new NeuralEngine(...SETTINGS), 'public/pair_model.onnx') },
@@ -129,18 +163,17 @@ for (let i = 0; i < NUM_SCENES; i++)
     scenes.push(random_scene());
 
 let total_balls = scenes.reduce((sum, scene) => sum + scene.length, 0);
-console.log(`${NUM_SCENES} scenes, ${total_balls} balls, ${STEPS} steps each (sinks and overlap are the worst seen)
-`);
-console.log('engine     floor sink   wall sink   overlap   speed at end   escaped   ms/step');
+console.log(`${NUM_SCENES} scenes, ${total_balls} balls, ${STEPS} steps each, sinks and overlap are average / worst\n`);
+console.log('engine        floor sink          wall sink           overlap      speed at end   escaped   ms/step');
 
 for (const { name, engine } of engines)
 {
     let r = await evaluate(engine, scenes);
 
     console.log(name.padEnd(10),
-                r.floor_sink.toFixed(3).padStart(10),
-                r.wall_sink.toFixed(3).padStart(11),
-                r.overlap.toFixed(3).padStart(9),
+                show(r.floor_sink, r.samples).padStart(16),
+                show(r.wall_sink, r.samples).padStart(18),
+                show(r.overlap, r.samples).padStart(18),
                 r.end_speed.toFixed(3).padStart(14),
                 `${r.escaped}/${total_balls}`.padStart(9),
                 r.ms_per_step.toFixed(2).padStart(9));
