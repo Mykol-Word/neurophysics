@@ -2,8 +2,11 @@ import * as THREE from 'three';
 import { Wall } from "./wall.js";
 import { Sphere } from "./sphere.js";
 import { Engine } from "./engine.js";
+import { NeuralEngine } from "./neural_engine.js";
 import { update_info, update_hover_info } from "./info.js";
 import { SPHERE_TEXTURES } from "./texture.js";
+
+const USE_NEURAL_ENGINE = true;
 
 // set wall constants
 const CAMERA_Z = 12;
@@ -97,7 +100,8 @@ const click_pos = new THREE.Vector3();
 const mouse_screen = new THREE.Vector2(); // pixels, used for hover info
 let mouse_on_page = false;
 
-const engine = new Engine(
+const EngineType = USE_NEURAL_ENGINE ? NeuralEngine : Engine;
+const engine = new EngineType(
     -0.0681,  // gravity
     60,    // physics Hz
     0.0001,      // friction

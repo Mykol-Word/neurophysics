@@ -37,14 +37,17 @@ export class Engine
         while (now - this.last_step >= this.physics_step)
         {
             this.last_step += this.physics_step;
-
-            // steps:
-            this.apply_gravity(spheres, this.physics_step);
-            this.resolve_velocities(spheres);
-            this.resolve_positions(spheres);
-            this.resolve_boundaries(spheres);
-            this.apply_friction(spheres, this.physics_step);
+            this.step_once(spheres);
         }
+    }
+
+    step_once(spheres)
+    {
+        this.apply_gravity(spheres, this.physics_step);
+        this.resolve_velocities(spheres);
+        this.resolve_positions(spheres);
+        this.resolve_boundaries(spheres);
+        this.apply_friction(spheres, this.physics_step);
     }
 
     apply_gravity(spheres, dt)
