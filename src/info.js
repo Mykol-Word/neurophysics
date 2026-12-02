@@ -3,7 +3,7 @@ let frames = 0;
 let fps = 0;
 const fps_update_rate = 100; // ms 
 
-export function update_info(num_spheres)
+export function update_info(num_spheres, engine_name)
 {
     // update framerate
     frames += 1;
@@ -17,7 +17,7 @@ export function update_info(num_spheres)
     }
 
     // set text
-	let info_text = 'Spheres: ' + num_spheres + '\n' + 'FPS: ' + fps.toFixed(1);
+	let info_text = 'Engine: ' + engine_name + '\n' + 'Spheres: ' + num_spheres + '\n' + 'FPS: ' + fps.toFixed(1);
 	document.getElementById("info").textContent = info_text;
 }
 

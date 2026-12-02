@@ -6,8 +6,6 @@ import { NeuralEngine } from "./neural_engine.js";
 import { update_info, update_hover_info } from "./info.js";
 import { SPHERE_TEXTURES } from "./texture.js";
 
-const USE_NEURAL_ENGINE = true;
-
 // set wall constants
 const CAMERA_Z = 12;
 const CAMERA_FOV = 75;
@@ -100,8 +98,7 @@ const click_pos = new THREE.Vector3();
 const mouse_screen = new THREE.Vector2(); // pixels, used for hover info
 let mouse_on_page = false;
 
-const EngineType = USE_NEURAL_ENGINE ? NeuralEngine : Engine;
-const engine = new EngineType(
+const ENGINE_SETTINGS = [
     -0.0681,  // gravity
     60,    // physics Hz
     0.0001,      // friction
@@ -109,7 +106,12 @@ const engine = new EngineType(
 	FLOOR_Z + WALL_THICKNESS / 2, // min y (floor)
 	-FLOOR_WIDTH / 2, 			  // min x (left wall)
 	FLOOR_WIDTH / 2,			  // max x (right wall)
-);
+];
+
+// both engines share the same settings, press e to switch between them
+const regular_engine = new Engine(...ENGINE_SETTINGS);
+const neural_engine = new NeuralEngine(...ENGINE_SETTINGS);
+let engine = neural_engine;
 
 // point the raycaster from the camera through a pixel on screen
 function set_ray_from_screen(x, y) {
@@ -159,12 +161,21 @@ function spawn_sphere(x, y) {
 	spheres.push(sphere);
 }
 
-// press r to remove all spheres
+// press r to remove all spheres, e to switch engines
 window.addEventListener('keydown', (event) => {
-	if (event.key.toLowerCase() === 'r') {
+	const key = event.key.toLowerCase();
+	if (key === 'r') {
 		reset_spheres();
 	}
+	else if (key === 'e') {
+		switch_engine();
+	}
 });
+
+function switch_engine() {
+	engine = engine === neural_engine ? regular_engine : neural_engine;
+	engine.last_step = performance.now(); // so it doesnt try to catch up on time it wasnt running
+}
 
 function reset_spheres() {
 	for (const sphere of spheres) {
@@ -186,7 +197,7 @@ function animate() {
 	}
 
 	// set info text like number of spheres and framerate
-	update_info(spheres.length);
+	update_info(spheres.length, engine === neural_engine ? 'Neural' : 'Regular');
 	update_hover_info(get_hovered_sphere(), mouse_screen.x, mouse_screen.y);
 	renderer.render( scene, camera );
 }
