@@ -2,7 +2,7 @@ import * as fs from 'fs';
 import * as THREE from 'three';
 import { Sphere } from '../src/sphere.js';
 import { Engine } from '../src/engine.js';
-import { get_model_inputs, get_neighbors, BALL_SIZE, NEIGHBOR_SIZE, MAX_NEIGHBORS, NUM_INPUTS } from '../src/ball_inputs.js';
+import { get_model_inputs, get_neighbors } from '../src/ball_inputs.js';
 
 const NUM_SCENES = 6000;
 const STEPS_PER_SCENE = 120;
@@ -100,29 +100,6 @@ function perturb(spheres)
 }
 
 
-// the same row flipped left to right, which is just as valid since the walls are the same distance from the center
-function mirror_row(row)
-{
-    let mirrored = row.slice();
-
-    let x_columns = [0, NUM_INPUTS, NUM_INPUTS + 2]; // vx, vx after, moved x
-    for (let n = 0; n < MAX_NEIGHBORS; n++)
-    {
-        let start = BALL_SIZE + n * NEIGHBOR_SIZE;
-        x_columns.push(start, start + 2); // relative x, relative vx
-    }
-
-    for (const column of x_columns)
-        mirrored[column] = -mirrored[column];
-
-    // the right and left rays swap
-    mirrored[5] = row[6];
-    mirrored[6] = row[5];
-
-    return mirrored;
-}
-
-
 function is_touching(sphere_A, sphere_B)
 {
     return sphere_A.position.distanceTo(sphere_B.position) < sphere_A.radius + sphere_B.radius;
@@ -191,7 +168,6 @@ function record_step(engine, spheres, dataset)
         let row = inputs[i].concat([spheres[i].velocity.x, spheres[i].velocity.y, moved.x, moved.y]);
 
         add_row(dataset, groups[i], row);
-        add_row(dataset, groups[i], mirror_row(row));
     }
 }
 

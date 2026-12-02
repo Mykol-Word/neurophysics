@@ -1,8 +1,9 @@
 import { get_raycasts } from './raycasts.js';
 
-// should match training/model.py
+// should match training/ball_model.py
 export const MAX_NEIGHBORS = 6;
 export const NEIGHBOR_GAP = 1.0; // balls closer than this can hit each other within a step
+export const RAY_REACH = 3;      // nothing further than this can be reached in one step
 export const BALL_SIZE = 11;
 export const NEIGHBOR_SIZE = 12;
 export const NUM_INPUTS = BALL_SIZE + MAX_NEIGHBORS * NEIGHBOR_SIZE;
@@ -17,7 +18,10 @@ const EMPTY_NEIGHBOR = new Array(NEIGHBOR_SIZE).fill(0);
 export function get_model_inputs(sphere, spheres, engine)
 {
     let inputs = [sphere.velocity.x, sphere.velocity.y, sphere.radius, sphere.mass, sphere.bounciness];
-    inputs.push(...get_raycasts(sphere, spheres, engine), engine.gravity, engine.friction);
+
+    // a far wall looks the same as no wall, so the model can't react to walls it can't touch yet
+    let rays = get_raycasts(sphere, spheres, engine).map(ray => Math.min(ray, RAY_REACH));
+    inputs.push(...rays, engine.gravity, engine.friction);
 
     let neighbors = get_neighbors(sphere, spheres);
     for (let n = 0; n < MAX_NEIGHBORS; n++)
