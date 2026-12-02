@@ -28,9 +28,19 @@ const SPAWN_HEIGHT = 15;
 const MAX_START_SPEED = 0.075;
 
 // click scenes copy the real sim where balls are added one at a time at rest
-const CLICK_SCENE_CHANCE = 0.5;
+const CLICK_SCENE_CHANCE = 0.4;
 const CLICK_SCENE_STEPS = 600;
 const CLICK_CHANCE = 0.05;
+
+// rolling scenes start a few balls on the floor with a sideways push,
+// so the model sees them slow down from friction and bounce off walls
+const ROLL_SCENE_CHANCE = 0.2;
+const ROLL_SCENE_STEPS = 600;
+const MAX_ROLL_BALLS = 6;
+const MAX_ROLL_SPEED = 0.01;
+
+// rolling balls get their own groups so the many resting balls on the floor don't crowd them out
+const MOVING_SPEED = 0.0005;
 
 const PERTURB_CHANCE = 0.25;
 const POSITION_NOISE = 0.3;
@@ -84,6 +94,36 @@ function random_scene()
 }
 
 
+function rolling_scene()
+{
+    let spheres = [];
+    let num_balls = THREE.MathUtils.randInt(1, MAX_ROLL_BALLS);
+
+    for (let i = 0; i < num_balls; i++)
+    {
+        let sphere = random_sphere(FLOOR_WIDTH, SPAWN_HEIGHT, 0);
+        sphere.position.y = MIN_Y + sphere.radius;
+        sphere.velocity.x = THREE.MathUtils.randFloat(-MAX_ROLL_SPEED, MAX_ROLL_SPEED);
+        spheres.push(sphere);
+    }
+
+    return spheres;
+}
+
+
+function new_scene()
+{
+    let pick = Math.random();
+
+    if (pick < CLICK_SCENE_CHANCE)
+        return { spheres: [], num_steps: CLICK_SCENE_STEPS, clicks: true };
+    if (pick < CLICK_SCENE_CHANCE + ROLL_SCENE_CHANCE)
+        return { spheres: rolling_scene(), num_steps: ROLL_SCENE_STEPS, clicks: false };
+
+    return { spheres: random_scene(), num_steps: STEPS_PER_SCENE, clicks: false };
+}
+
+
 // pushes every ball a random amount so some end up a bit inside each other or the floor and walls
 // like they do when the neural engine is a little off
 function perturb(spheres)
@@ -122,8 +162,9 @@ function get_group(sphere, spheres)
 {
     let neighbors = get_neighbors(sphere, spheres);
     let touching = neighbors.filter(other => is_touching(sphere, other)).length;
+    let moving = Math.abs(sphere.velocity.x) > MOVING_SPEED;
 
-    return [Math.min(neighbors.length, 3), Math.min(touching, 3), on_floor(sphere), on_wall(sphere)].join(',');
+    return [Math.min(neighbors.length, 3), Math.min(touching, 3), on_floor(sphere), on_wall(sphere), moving].join(',');
 }
 
 
@@ -180,7 +221,7 @@ function save(dataset, name)
     for (const group of Object.keys(dataset.groups).sort())
     {
         let sample = dataset.groups[group];
-        console.log(`  ${group.padEnd(32)} kept ${sample.rows.length} of ${sample.num_seen}`);
+        console.log(`  ${group.padEnd(40)} kept ${sample.rows.length} of ${sample.num_seen}`);
 
         // written one group at a time since the whole file is too big for one string
         let lines = [];
@@ -201,14 +242,11 @@ for (let scene = 0; scene < NUM_SCENES; scene++)
 {
     let engine = random_engine();
     let dataset = (scene % TEST_SCENE_EVERY === 0) ? test : train;
-    let is_click_scene = Math.random() < CLICK_SCENE_CHANCE;
-
-    let spheres = is_click_scene ? [] : random_scene();
-    let num_steps = is_click_scene ? CLICK_SCENE_STEPS : STEPS_PER_SCENE;
+    let { spheres, num_steps, clicks } = new_scene();
 
     for (let step = 0; step < num_steps; step++)
     {
-        if (is_click_scene && spheres.length < MAX_BALLS && Math.random() < CLICK_CHANCE)
+        if (clicks && spheres.length < MAX_BALLS && Math.random() < CLICK_CHANCE)
             spheres.push(random_sphere(FLOOR_WIDTH, SPAWN_HEIGHT, 0));
 
         record_step(engine, spheres, dataset);

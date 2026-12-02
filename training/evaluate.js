@@ -5,8 +5,10 @@ import { Engine } from '../src/engine.js';
 import { NeuralEngine } from '../src/neural_engine.js';
 import { BallEngine } from '../src/ball_engine.js';
 
-// runs every engine on the same random scenes and prints how well each one keeps balls where they belong
+// runs every engine on the same random scenes and prints how well each one keeps balls where they belong,
+// then a few simple tests where we know what the real physics should do
 // run from the repo root: node training/evaluate.js
+// add more ball model files to compare them too: node training/evaluate.js old_model.onnx
 
 const NUM_SCENES = 10;
 const STEPS = 900;       // 15 seconds
@@ -29,6 +31,14 @@ const SPAWN_TOP = 8;
 const SETTINGS = [-0.0681, 60, 0.0001, 0.8, MIN_Y, -FLOOR_WIDTH / 2, FLOOR_WIDTH / 2];
 const ESCAPED = 1; // a ball this far past the floor or a wall is gone for good
 
+// pile test, balls are dropped and left for a minute, a resting ball that suddenly moves is a wake up
+const PILE_SEEDS = [7, 11, 23];
+const PILE_BALLS = 25;
+const PILE_STEPS = 3600;
+const CHECK_EVERY = 30; // look at the balls twice a second
+const STILL = 0.05;     // moved less than this over 2 seconds
+const JUMP = 0.15;      // then moved more than this in half a second
+
 // hide the engines' failed url model loads, the models are loaded by hand below
 console.error = () => {};
 
@@ -50,10 +60,9 @@ function random_between(min, max)
 
 
 // plain numbers so every engine gets the exact same scenes
-function random_scene()
+function random_scene(num_balls = Math.floor(random_between(MIN_BALLS, MAX_BALLS + 1)))
 {
     let balls = [];
-    let num_balls = Math.floor(random_between(MIN_BALLS, MAX_BALLS + 1));
 
     for (let i = 0; i < num_balls; i++)
     {
@@ -152,12 +161,85 @@ function show(stat, samples)
 }
 
 
+// a lone ball dropped from up high, the real engine drops it straight down
+async function drop_drift(engine, x)
+{
+    let sphere = new Sphere(x, 6, 0.6, 5, 0.6);
+    for (let step = 0; step < 180; step++)
+        await engine.step_once([sphere]);
+
+    return Math.abs(sphere.position.x - x);
+}
+
+
+// a ball rolling into the right wall, negative means it bounced back
+async function wall_bounce(engine, bounciness)
+{
+    let sphere = new Sphere(6, MIN_Y + 0.6, 0.6, 5, bounciness);
+    sphere.velocity.x = 0.006;
+    for (let step = 0; step < 120; step++)
+        await engine.step_once([sphere]);
+
+    return sphere.velocity.x * 1000;
+}
+
+
+// a ball rolling along the floor from 3 per second, friction should slow it down
+async function roll_speed(engine)
+{
+    let sphere = new Sphere(-8, MIN_Y + 0.6, 0.6, 5, 0.5);
+    sphere.velocity.x = 0.003;
+    for (let step = 0; step < 300; step++)
+        await engine.step_once([sphere]);
+
+    return Math.abs(sphere.velocity.x) * 1000;
+}
+
+
+// counts resting balls that suddenly jump, and balls still moving at the end
+async function pile_test(engine)
+{
+    let wake_ups = 0;
+    let moving = 0;
+
+    for (const pile_seed of PILE_SEEDS)
+    {
+        seed = pile_seed;
+        let spheres = random_scene(PILE_BALLS).map(ball => new Sphere(ball.x, ball.y, ball.radius, ball.mass, ball.bounciness));
+        let history = spheres.map(() => []);
+
+        for (let step = 1; step <= PILE_STEPS; step++)
+        {
+            await engine.step_once(spheres);
+            if (step % CHECK_EVERY !== 0)
+                continue;
+
+            spheres.forEach((sphere, i) => {
+                let past = history[i];
+                past.push(sphere.position.clone());
+
+                if (past.length >= 6 && past.at(-6).distanceTo(past.at(-2)) < STILL && past.at(-2).distanceTo(past.at(-1)) > JUMP)
+                    wake_ups++;
+            });
+        }
+
+        moving += history.filter(past => past.at(-1).distanceTo(past.at(-3)) > STILL).length;
+    }
+
+    return { wake_ups, moving };
+}
+
+
 let engines = [
     { name: 'Regular', engine: new Engine(...SETTINGS) },
     { name: 'Neural', engine: await with_model(new NeuralEngine(...SETTINGS), 'public/pair_model.onnx') },
     { name: 'Ball', engine: await with_model(new BallEngine(...SETTINGS), 'public/ball_model.onnx') },
 ];
 
+for (const file of process.argv.slice(2))
+    engines.push({ name: file.split(/[\/]/).pop(), engine: await with_model(new BallEngine(...SETTINGS), file) });
+
+seed = SEED;
 let scenes = [];
 for (let i = 0; i < NUM_SCENES; i++)
     scenes.push(random_scene());
@@ -170,11 +252,31 @@ for (const { name, engine } of engines)
 {
     let r = await evaluate(engine, scenes);
 
-    console.log(name.padEnd(10),
+    console.log(name.slice(0, 10).padEnd(10),
                 show(r.floor_sink, r.samples).padStart(16),
                 show(r.wall_sink, r.samples).padStart(18),
                 show(r.overlap, r.samples).padStart(18),
                 r.end_speed.toFixed(3).padStart(14),
                 `${r.escaped}/${total_balls}`.padStart(9),
                 r.ms_per_step.toFixed(2).padStart(9));
+}
+
+console.log('\ndrop drift should be 0, wall bounce should be negative, roll speed should match regular');
+console.log(`pile test is ${PILE_SEEDS.length} piles of ${PILE_BALLS} balls for a minute, fewer wake ups and moving is better\n`);
+console.log('engine     drop open  drop wall  bounce 0.5  bounce 0.9  roll speed  wake ups  still moving');
+
+for (const { name, engine } of engines)
+{
+    let drop_open = Math.max(await drop_drift(engine, 0), await drop_drift(engine, 5));
+    let drop_wall = await drop_drift(engine, -8);
+    let { wake_ups, moving } = await pile_test(engine);
+
+    console.log(name.slice(0, 10).padEnd(10),
+                drop_open.toFixed(2).padStart(9),
+                drop_wall.toFixed(2).padStart(10),
+                (await wall_bounce(engine, 0.5)).toFixed(2).padStart(11),
+                (await wall_bounce(engine, 0.9)).toFixed(2).padStart(11),
+                (await roll_speed(engine)).toFixed(2).padStart(11),
+                String(wake_ups).padStart(9),
+                `${moving}/${PILE_SEEDS.length * PILE_BALLS}`.padStart(13));
 }
