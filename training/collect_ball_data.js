@@ -2,6 +2,7 @@ import * as fs from 'fs';
 import * as THREE from 'three';
 import { Sphere } from '../src/sphere.js';
 import { Engine } from '../src/engine.js';
+import { BallEngine } from '../src/ball_engine.js';
 import { get_model_inputs, get_neighbors } from '../src/ball_inputs.js';
 
 const NUM_SCENES = 6000;
@@ -37,6 +38,11 @@ const POSITION_NOISE = 0.3;
 const VELOCITY_NOISE = 0.01;
 
 const BORDER_CLOSE = 0.000001;
+
+// once there is a trained model, some scenes are moved by the model instead of the engine (dagger)
+// every step is still labeled by the engine, so the model learns how to get out of the spots its own mistakes lead to
+const MODEL_FILE = new URL('../public/ball_model.onnx', import.meta.url);
+const MODEL_SCENE_CHANCE = 0.3;
 
 
 function random_engine()
@@ -149,25 +155,48 @@ function add_row(dataset, group, row)
 }
 
 
-// one row per ball, its inputs before the step then its velocity and how far it moved after
-function record_step(engine, spheres, dataset)
+function copy_sphere(sphere)
 {
-    let perturbed = Math.random() < PERTURB_CHANCE;
+    let copy = new Sphere(sphere.position.x, sphere.position.y, sphere.radius, sphere.mass, sphere.bounciness);
+    copy.velocity.copy(sphere.velocity);
+
+    return copy;
+}
+
+
+// one row per ball, its inputs before the step then its velocity and how far it moved after one engine step
+// with a model_engine the model moves the balls instead, so the next step starts from wherever the model put them
+async function record_step(engine, spheres, dataset, model_engine)
+{
+    let perturbed = !model_engine && Math.random() < PERTURB_CHANCE;
     if (perturbed)
         perturb(spheres);
 
+    let kind = model_engine ? 'model,' : (perturbed ? 'perturbed,' : 'normal,');
     let inputs = spheres.map(sphere => get_model_inputs(sphere, spheres, engine));
-    let groups = spheres.map(sphere => (perturbed ? 'perturbed,' : 'normal,') + get_group(sphere, spheres));
-    let start_positions = spheres.map(sphere => sphere.position.clone());
+    let groups = spheres.map(sphere => kind + get_group(sphere, spheres));
 
-    engine.step_once(spheres);
+    let targets = spheres.map(copy_sphere);
+    engine.step_once(targets);
 
     for (let i = 0; i < spheres.length; i++)
     {
-        let moved = spheres[i].position.clone().sub(start_positions[i]);
-        let row = inputs[i].concat([spheres[i].velocity.x, spheres[i].velocity.y, moved.x, moved.y]);
+        let moved = targets[i].position.clone().sub(spheres[i].position);
+        let row = inputs[i].concat([targets[i].velocity.x, targets[i].velocity.y, moved.x, moved.y]);
 
         add_row(dataset, groups[i], row);
+    }
+
+    if (model_engine)
+    {
+        await model_engine.step_once(spheres);
+        return;
+    }
+
+    for (let i = 0; i < spheres.length; i++)
+    {
+        spheres[i].position.copy(targets[i].position);
+        spheres[i].velocity.copy(targets[i].velocity);
     }
 }
 
@@ -197,6 +226,14 @@ function save(dataset, name)
 let train = { groups: {}, rows_per_group: TRAIN_ROWS_PER_GROUP };
 let test = { groups: {}, rows_per_group: TEST_ROWS_PER_GROUP };
 
+let model_engine = null;
+if (fs.existsSync(MODEL_FILE))
+{
+    model_engine = new BallEngine(DEFAULT_GRAVITY, HZ, 0, 0, MIN_Y, -FLOOR_WIDTH / 2, FLOOR_WIDTH / 2, fs.readFileSync(MODEL_FILE));
+    await model_engine.ready;
+    console.log('found a trained model, using it for some scenes');
+}
+
 for (let scene = 0; scene < NUM_SCENES; scene++)
 {
     let engine = random_engine();
@@ -206,12 +243,19 @@ for (let scene = 0; scene < NUM_SCENES; scene++)
     let spheres = is_click_scene ? [] : random_scene();
     let num_steps = is_click_scene ? CLICK_SCENE_STEPS : STEPS_PER_SCENE;
 
+    let use_model = model_engine !== null && Math.random() < MODEL_SCENE_CHANCE;
+    if (use_model)
+    {
+        model_engine.gravity = engine.gravity;
+        model_engine.friction = engine.friction;
+    }
+
     for (let step = 0; step < num_steps; step++)
     {
         if (is_click_scene && spheres.length < MAX_BALLS && Math.random() < CLICK_CHANCE)
             spheres.push(random_sphere(FLOOR_WIDTH, SPAWN_HEIGHT, 0));
 
-        record_step(engine, spheres, dataset);
+        await record_step(engine, spheres, dataset, use_model ? model_engine : null);
     }
 
     if ((scene + 1) % 1000 === 0)

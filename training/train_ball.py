@@ -10,7 +10,8 @@ BATCH_SIZE = 2048
 LEARNING_RATE = 0.003
 
 # small random change to each ball's velocity so the model learns to recover when its own last step was a bit off
-VELOCITY_NOISE = 0.0003
+# too much makes the model slow everything down, since most balls in the data are resting
+VELOCITY_NOISE = 0.0001
 
 # how much going further into a floor, wall, or ball than the real engine did counts against the model
 SINK_WEIGHT = 10.0
