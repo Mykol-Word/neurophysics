@@ -5,7 +5,7 @@ from ball_model import BallModel, NUM_INPUTS, MOVE_SCALE
 
 SCALE = 8
 
-EPOCHS = 100
+EPOCHS = 50
 BATCH_SIZE = 2048
 LEARNING_RATE = 0.003
 
@@ -17,6 +17,10 @@ SINK_WEIGHT = 10.0
 # so the model learned to ignore friction
 FINE = 0.02
 
+# no velocity noise here, the model can't tell the noise from the real velocity, so it learns to pull every
+# speed toward the most common one in the data (resting), which slows rolling balls down or speeds them up.
+# perturbed scenes in collect_ball_data.js teach it to recover from being a bit off, with the real answers
+
 # each row is the inputs then the outputs in the order listed in ball_model.py
 TRAIN_FILE = "data/ball_train.csv"
 TEST_FILE = "data/ball_test.csv"
@@ -26,10 +30,6 @@ DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
 # input columns, see ball_model.py
 RADIUS = 2
 RAYS = slice(5, 9) # right, left, up, down
-
-# no velocity noise here, the model can't tell the noise from the real velocity, so it learns to pull every
-# speed toward the most common one in the data (resting), which slows rolling balls down or speeds them up.
-# perturbed scenes in collect_ball_data.js teach it to recover from being a bit off, with the real answers
 
 
 def load_data(file_name):
