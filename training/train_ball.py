@@ -12,6 +12,11 @@ LEARNING_RATE = 0.003
 # how much going further into a floor, wall, or ball than the real engine did counts against the model
 SINK_WEIGHT = 10.0
 
+# errors are measured in this fraction of the output scales, about one step of gravity (0.001),
+# friction slowing a rolling ball is around 0.000005 a step, which barely counted at the full scale
+# so the model learned to ignore friction
+FINE = 0.02
+
 # each row is the inputs then the outputs in the order listed in ball_model.py
 TRAIN_FILE = "data/ball_train.csv"
 TEST_FILE = "data/ball_test.csv"
@@ -46,14 +51,20 @@ def move_along_rays(moved):
 def sink_loss(inputs, predicted, expected):
     room = inputs[:, RAYS] - inputs[:, RADIUS : RADIUS + 1]
     allowed = torch.maximum(room, move_along_rays(expected[:, 2:4]))
-    sink = torch.relu(move_along_rays(predicted[:, 2:4]) - allowed) / MOVE_SCALE
+    sink = torch.relu(move_along_rays(predicted[:, 2:4]) - allowed) / (MOVE_SCALE * FINE)
 
-    return (sink ** 2).mean()
+    return huber(sink)
 
 
-# compare in scaled units so velocity and movement count the same and the loss isn't a tiny number
+# compare in fine units so velocity and movement count the same and small changes like friction matter
 def move_loss(model, predicted, expected):
-    return torch.nn.functional.mse_loss(predicted / model.output_scales, expected / model.output_scales)
+    return huber((predicted - expected) / (model.output_scales * FINE))
+
+
+# squared for small errors so they get fixed precisely, but only grows linearly for big ones
+# so the rare big misses on bounces and hits don't drown out everything else
+def huber(error):
+    return torch.nn.functional.huber_loss(error, torch.zeros_like(error))
 
 
 def get_loss(model, inputs, expected):

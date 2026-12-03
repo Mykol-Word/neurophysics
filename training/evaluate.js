@@ -266,7 +266,7 @@ for (const { name, engine } of engines)
                 r.ms_per_step.toFixed(2).padStart(9));
 }
 
-console.log('\ndrop drift should be 0, wall bounce should be negative, roll speed should match regular');
+console.log('\ndrop drift should be 0, bounce and roll speed should match regular');
 console.log(`pile test is ${PILE_SEEDS.length} piles of ${PILE_BALLS} balls for a minute, fewer wake ups and moving is better\n`);
 console.log('engine           drop open  drop wall  bounce 0.5  bounce 0.9  roll speed  wake ups  still moving');
 
