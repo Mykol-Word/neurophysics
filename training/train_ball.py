@@ -5,7 +5,7 @@ from ball_model import BallModel, NUM_INPUTS, MOVE_SCALE
 
 SCALE = 8
 
-EPOCHS = 50
+EPOCHS = 100
 BATCH_SIZE = 2048
 LEARNING_RATE = 0.003
 
