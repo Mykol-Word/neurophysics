@@ -113,7 +113,7 @@ const ENGINE_SETTINGS = [
 const engines = [
 	{ name: 'Regular', engine: new Engine(...ENGINE_SETTINGS) },
 	{ name: 'Neural', engine: new NeuralEngine(...ENGINE_SETTINGS) },
-	{ name: 'Ball', engine: new BallEngine(...ENGINE_SETTINGS) },
+	{ name: 'Neural2', engine: new BallEngine(...ENGINE_SETTINGS) },
 ];
 let engine_index = 1;
 
