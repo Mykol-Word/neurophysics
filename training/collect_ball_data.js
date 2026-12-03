@@ -42,6 +42,10 @@ const MAX_ROLL_SPEED = 0.01;
 // rolling balls get their own groups so the many resting balls on the floor don't crowd them out
 const MOVING_SPEED = 0.0005;
 
+// so do steps where a ball bounces off something, they're a sudden change that's hard to learn
+// and would otherwise be a small part of the free flying rows (faster than resting balls jitter on the floor)
+const IMPACT_SPEED = 0.003;
+
 const PERTURB_CHANCE = 0.25;
 const POSITION_NOISE = 0.3;
 const VELOCITY_NOISE = 0.01;
@@ -168,6 +172,16 @@ function get_group(sphere, spheres)
 }
 
 
+// the velocity changed by more than gravity alone would change it
+function is_impact(engine, start_velocity, velocity)
+{
+    let kick = velocity.clone().sub(start_velocity);
+    kick.y -= engine.gravity * engine.physics_step / 1000;
+
+    return kick.length() > IMPACT_SPEED;
+}
+
+
 // reservoir sampling keeps a fair random sample of every row the group has seen
 function add_row(dataset, group, row)
 {
@@ -200,6 +214,7 @@ function record_step(engine, spheres, dataset)
     let inputs = spheres.map(sphere => get_model_inputs(sphere, spheres, engine));
     let groups = spheres.map(sphere => (perturbed ? 'perturbed,' : 'normal,') + get_group(sphere, spheres));
     let start_positions = spheres.map(sphere => sphere.position.clone());
+    let start_velocities = spheres.map(sphere => sphere.velocity.clone());
 
     engine.step_once(spheres);
 
@@ -208,7 +223,7 @@ function record_step(engine, spheres, dataset)
         let moved = spheres[i].position.clone().sub(start_positions[i]);
         let row = inputs[i].concat([spheres[i].velocity.x, spheres[i].velocity.y, moved.x, moved.y]);
 
-        add_row(dataset, groups[i], row);
+        add_row(dataset, groups[i] + ',' + is_impact(engine, start_velocities[i], spheres[i].velocity), row);
     }
 }
 
@@ -221,7 +236,7 @@ function save(dataset, name)
     for (const group of Object.keys(dataset.groups).sort())
     {
         let sample = dataset.groups[group];
-        console.log(`  ${group.padEnd(40)} kept ${sample.rows.length} of ${sample.num_seen}`);
+        console.log(`  ${group.padEnd(46)} kept ${sample.rows.length} of ${sample.num_seen}`);
 
         // written one group at a time since the whole file is too big for one string
         let lines = [];

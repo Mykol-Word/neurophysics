@@ -1,18 +1,13 @@
 import numpy as np
 import torch
 
-from ball_model import BallModel, NUM_INPUTS, BALL_SIZE, NEIGHBOR_SIZE, MAX_NEIGHBORS, MOVE_SCALE
+from ball_model import BallModel, NUM_INPUTS, MOVE_SCALE
 
 SCALE = 8
 
 EPOCHS = 50
 BATCH_SIZE = 2048
 LEARNING_RATE = 0.003
-
-# small random change to each ball's velocity so the model learns to recover when its own last step was a bit off
-# too much makes the model slow everything down since most balls in the data are resting (0.0003),
-# too little and rolling balls speed up (0.0001)
-VELOCITY_NOISE = 0.0002
 
 # how much going further into a floor, wall, or ball than the real engine did counts against the model
 SINK_WEIGHT = 10.0
@@ -26,7 +21,10 @@ DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
 # input columns, see ball_model.py
 RADIUS = 2
 RAYS = slice(5, 9) # right, left, up, down
-NEIGHBOR_STARTS = [BALL_SIZE + n * NEIGHBOR_SIZE for n in range(MAX_NEIGHBORS)]
+
+# no velocity noise here, the model can't tell the noise from the real velocity, so it learns to pull every
+# speed toward the most common one in the data (resting), which slows rolling balls down or speeds them up.
+# perturbed scenes in collect_ball_data.js teach it to recover from being a bit off, with the real answers
 
 
 def load_data(file_name):
@@ -36,20 +34,6 @@ def load_data(file_name):
     outputs = rows[:, NUM_INPUTS:]
 
     return inputs, outputs
-
-
-def add_velocity_noise(inputs):
-    noisy = inputs.clone()
-    noise = torch.randn(len(inputs), 2, device=DEVICE) * VELOCITY_NOISE
-
-    noisy[:, 0:2] += noise
-
-    # neighbor velocities are relative to this ball, so they shift the other way
-    for start in NEIGHBOR_STARTS:
-        is_real = noisy[:, start + NEIGHBOR_SIZE - 1 : start + NEIGHBOR_SIZE]
-        noisy[:, start + 2 : start + 4] -= noise * is_real
-
-    return noisy
 
 
 # how far the ball moved toward each ray direction
@@ -91,7 +75,7 @@ def train(model, inputs, outputs):
         for start in range(0, len(inputs), BATCH_SIZE):
             batch = shuffled[start : start + BATCH_SIZE]
 
-            loss = get_loss(model, add_velocity_noise(inputs[batch]), outputs[batch])
+            loss = get_loss(model, inputs[batch], outputs[batch])
 
             optimizer.zero_grad()
             loss.backward()

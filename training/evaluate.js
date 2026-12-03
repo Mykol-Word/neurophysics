@@ -172,15 +172,20 @@ async function drop_drift(engine, x)
 }
 
 
-// a ball rolling into the right wall, negative means it bounced back
+// a ball rolling into the right wall at 6 per second, how fast it comes back
 async function wall_bounce(engine, bounciness)
 {
     let sphere = new Sphere(6, MIN_Y + 0.6, 0.6, 5, bounciness);
     sphere.velocity.x = 0.006;
-    for (let step = 0; step < 120; step++)
-        await engine.step_once([sphere]);
 
-    return sphere.velocity.x * 1000;
+    let fastest_back = 0;
+    for (let step = 0; step < 60; step++)
+    {
+        await engine.step_once([sphere]);
+        fastest_back = Math.max(fastest_back, -sphere.velocity.x);
+    }
+
+    return fastest_back * 1000;
 }
 
 
@@ -237,7 +242,7 @@ let engines = [
 ];
 
 for (const file of process.argv.slice(2))
-    engines.push({ name: file.split(/[\/]/).pop(), engine: await with_model(new BallEngine(...SETTINGS), file) });
+    engines.push({ name: file.split(/[\\/]/).pop().replace('.onnx', ''), engine: await with_model(new BallEngine(...SETTINGS), file) });
 
 seed = SEED;
 let scenes = [];
@@ -246,13 +251,13 @@ for (let i = 0; i < NUM_SCENES; i++)
 
 let total_balls = scenes.reduce((sum, scene) => sum + scene.length, 0);
 console.log(`${NUM_SCENES} scenes, ${total_balls} balls, ${STEPS} steps each, sinks and overlap are average / worst\n`);
-console.log('engine        floor sink          wall sink           overlap      speed at end   escaped   ms/step');
+console.log('engine              floor sink          wall sink           overlap      speed at end   escaped   ms/step');
 
 for (const { name, engine } of engines)
 {
     let r = await evaluate(engine, scenes);
 
-    console.log(name.slice(0, 10).padEnd(10),
+    console.log(name.padEnd(16),
                 show(r.floor_sink, r.samples).padStart(16),
                 show(r.wall_sink, r.samples).padStart(18),
                 show(r.overlap, r.samples).padStart(18),
@@ -263,7 +268,7 @@ for (const { name, engine } of engines)
 
 console.log('\ndrop drift should be 0, wall bounce should be negative, roll speed should match regular');
 console.log(`pile test is ${PILE_SEEDS.length} piles of ${PILE_BALLS} balls for a minute, fewer wake ups and moving is better\n`);
-console.log('engine     drop open  drop wall  bounce 0.5  bounce 0.9  roll speed  wake ups  still moving');
+console.log('engine           drop open  drop wall  bounce 0.5  bounce 0.9  roll speed  wake ups  still moving');
 
 for (const { name, engine } of engines)
 {
@@ -271,7 +276,7 @@ for (const { name, engine } of engines)
     let drop_wall = await drop_drift(engine, -8);
     let { wake_ups, moving } = await pile_test(engine);
 
-    console.log(name.slice(0, 10).padEnd(10),
+    console.log(name.padEnd(16),
                 drop_open.toFixed(2).padStart(9),
                 drop_wall.toFixed(2).padStart(10),
                 (await wall_bounce(engine, 0.5)).toFixed(2).padStart(11),
