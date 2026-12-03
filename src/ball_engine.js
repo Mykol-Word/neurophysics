@@ -2,8 +2,7 @@ import * as ort from 'onnxruntime-web';
 import { Engine } from './engine.js';
 import { get_model_inputs, NUM_INPUTS } from './ball_inputs.js';
 
-// new vx, vy, then how far the ball moved x, y
-const NUM_OUTPUTS = 4;
+const NUM_OUTPUTS = 4; // new vx, vy, moved x, y
 
 export class BallEngine extends Engine
 {
@@ -19,6 +18,7 @@ export class BallEngine extends Engine
             .catch(error => console.error('could not load the ball model', error));
     }
 
+    // the model runs async, so skip steps while the last one is still running
     step(spheres)
     {
         let now = performance.now();
@@ -30,23 +30,20 @@ export class BallEngine extends Engine
         this.step_once(spheres.slice()).then(() => this.running = false);
     }
 
-    // one row per ball, the model looks at each ball with its closest neighbors
     async step_once(spheres)
     {
         if (spheres.length === 0)
             return;
 
-        let rows = spheres.map(sphere => get_model_inputs(sphere, spheres, this));
-        let input = new ort.Tensor('float32', Float32Array.from(rows.flat()), [spheres.length, NUM_INPUTS]);
-        let results = await this.session.run({ balls: input });
-        let output = results.moves.data;
+        let rows = spheres.flatMap(sphere => get_model_inputs(sphere, spheres, this));
+        let input = new ort.Tensor('float32', Float32Array.from(rows), [spheres.length, NUM_INPUTS]);
+        let output = (await this.session.run({ balls: input })).moves.data;
 
-        for (let i = 0; i < spheres.length; i++)
-        {
+        spheres.forEach((sphere, i) => {
             let row = i * NUM_OUTPUTS;
-            spheres[i].velocity.set(output[row], output[row + 1]);
-            spheres[i].position.x += output[row + 2];
-            spheres[i].position.y += output[row + 3];
-        }
+            sphere.velocity.set(output[row], output[row + 1]);
+            sphere.position.x += output[row + 2];
+            sphere.position.y += output[row + 3];
+        });
     }
 }

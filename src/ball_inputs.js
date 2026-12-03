@@ -11,17 +11,13 @@ export const NUM_INPUTS = BALL_SIZE + MAX_NEIGHBORS * NEIGHBOR_SIZE;
 const EMPTY_NEIGHBOR = new Array(NEIGHBOR_SIZE).fill(0);
 
 
-// ball: vx, vy, radius, mass, bounciness, ray right, ray left, ray up, ray down, gravity, friction
-// then each neighbor: relative x, y, vx, vy, gap, own radius, mass, bounciness, its radius, mass, bounciness, 1
-// empty neighbor slots are all 0, the last 1 tells the model the neighbor is real
-// no x or y, the floor is flat so only the distances from the rays and neighbors matter, not where the ball is
+// ball: vx, vy, radius, mass, bounciness, ray right, left, up, down, gravity, friction
+// neighbor: relative x, y, vx, vy, gap, own radius, mass, bounciness, its radius, mass, bounciness, is real
 export function get_model_inputs(sphere, spheres, engine)
 {
-    let inputs = [sphere.velocity.x, sphere.velocity.y, sphere.radius, sphere.mass, sphere.bounciness];
-
-    // a far wall looks the same as no wall, so the model can't react to walls it can't touch yet
     let rays = get_raycasts(sphere, spheres, engine).map(ray => Math.min(ray, RAY_REACH));
-    inputs.push(...rays, engine.gravity, engine.friction);
+    let inputs = [sphere.velocity.x, sphere.velocity.y, sphere.radius, sphere.mass, sphere.bounciness,
+                  ...rays, engine.gravity, engine.friction];
 
     let neighbors = get_neighbors(sphere, spheres);
     for (let n = 0; n < MAX_NEIGHBORS; n++)
@@ -34,14 +30,13 @@ export function get_model_inputs(sphere, spheres, engine)
 // the closest balls within NEIGHBOR_GAP, closest first
 export function get_neighbors(sphere, spheres)
 {
-    let neighbors = [];
-    for (const other of spheres)
-        if (other !== sphere && gap_between(sphere, other) < NEIGHBOR_GAP)
-            neighbors.push(other);
-
-    neighbors.sort((a, b) => gap_between(sphere, a) - gap_between(sphere, b));
-
-    return neighbors.slice(0, MAX_NEIGHBORS);
+    return spheres
+        .filter(other => other !== sphere)
+        .map(other => ({ other, gap: gap_between(sphere, other) }))
+        .filter(({ gap }) => gap < NEIGHBOR_GAP)
+        .sort((a, b) => a.gap - b.gap)
+        .slice(0, MAX_NEIGHBORS)
+        .map(({ other }) => other);
 }
 
 
