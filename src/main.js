@@ -115,7 +115,7 @@ const engines = [
 	{ name: 'Neural', engine: new NeuralEngine(...ENGINE_SETTINGS) },
 	{ name: 'Neural2', engine: new BallEngine(...ENGINE_SETTINGS) },
 ];
-let engine_index = 1;
+let engine_index = 0;
 
 // point the raycaster from the camera through a pixel on screen
 function set_ray_from_screen(x, y) {
