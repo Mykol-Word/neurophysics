@@ -19,3 +19,13 @@ npm install
 ```
 npx vite
 ```
+
+## Demo
+
+### Neural Engine
+
+![Regular Engine and Neural Engine side by side in Bounce, Collide, and Pile, from top to bottom](recordings/neural_engine_comparisons.gif)
+
+### Neural2 Engine
+
+![Regular Engine and Neural2 Engine side by side in Bounce, Collide, and Pile, from top to bottom](recordings/neural2_engine_comparisons.gif)
