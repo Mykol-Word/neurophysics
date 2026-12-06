@@ -20,6 +20,13 @@ npm install
 npx vite
 ```
 
+## Controls
+
+- Click: spawn a sphere with random size, mass, and bounciness
+- E: switch between the Regular, Neural, and Neural2 engines
+- R: remove all spheres
+- Hover over a sphere to see its mass, radius, bounciness, and speed
+
 ## Demo
 
 ### Neural Engine
